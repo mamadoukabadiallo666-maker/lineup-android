@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
+  "versionCode": 7,
+  "versionName": "1.6",
   "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-  "notes": "Nouveau son de notification exclusif LineUp (carillon de quatre notes), alertes de messages avec son personnalisé ; sélecteurs de fichiers distincts conservés."
+  "notes": "Photo : sélecteur galerie standard plus fiable pour les publications. Note vocale : le micro enregistre directement le son au lieu d’ouvrir les fichiers audio. Son de notification exclusif LineUp conservé."
 }
