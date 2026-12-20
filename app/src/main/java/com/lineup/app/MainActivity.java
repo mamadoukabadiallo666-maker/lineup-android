@@ -2,21 +2,26 @@ package com.lineup.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.URLUtil;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -83,6 +88,15 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 23 && request != null && request.isForMainFrame()) {
                     retrySoon(view);
                 }
+            }
+        });
+
+        webView.addJavascriptInterface(new DownloadBridge(), "LineupAndroid");
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
+                String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                startDownload(url, fileName, mimetype, userAgent);
             }
         });
 
@@ -184,6 +198,52 @@ public class MainActivity extends Activity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    private void startDownload(String url, String fileName, String mimetype, String userAgent) {
+        try {
+            if (url == null || url.isEmpty()) return;
+            if (fileName == null || fileName.trim().isEmpty()) {
+                fileName = URLUtil.guessFileName(url, null, mimetype);
+            }
+            fileName = fileName.replace("/", "_").replace("\\", "_");
+            String lower = fileName.toLowerCase();
+            String dir = Environment.DIRECTORY_DOWNLOADS;
+            if ((mimetype != null && mimetype.startsWith("image/")) || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".gif") || lower.endsWith(".webp")) {
+                dir = Environment.DIRECTORY_PICTURES;
+            } else if ((mimetype != null && mimetype.startsWith("video/")) || lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".mkv")) {
+                dir = Environment.DIRECTORY_MOVIES;
+            } else if ((mimetype != null && mimetype.startsWith("audio/")) || lower.endsWith(".mp3") || lower.endsWith(".ogg") || lower.endsWith(".wav") || lower.endsWith(".m4a") || lower.endsWith(".webm")) {
+                dir = Environment.DIRECTORY_MUSIC;
+            }
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            if (mimetype != null && !mimetype.isEmpty()) request.setMimeType(mimetype);
+            if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null) request.addRequestHeader("Cookie", cookie);
+            request.setTitle("LineUp · " + fileName);
+            request.setDescription("Téléchargement LineUp");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setDestinationInExternalPublicDir(dir, "LineUp/" + fileName);
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            dm.enqueue(request);
+            Toast.makeText(MainActivity.this, "Enregistré dans la galerie : " + fileName, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(MainActivity.this, "Téléchargement impossible : " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private class DownloadBridge {
+        @JavascriptInterface
+        public void download(final String url, final String fileName, final String mimetype) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    String agent = webView.getSettings().getUserAgentString();
+                    startDownload(url, fileName, mimetype, agent);
+                }
+            });
         }
     }
 }
