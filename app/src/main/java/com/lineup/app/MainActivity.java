@@ -287,25 +287,19 @@ public class MainActivity extends Activity {
 
     private void openGallery(boolean video) {
         String mime = video ? "video/*" : "image/*";
-        if (Build.VERSION.SDK_INT >= 33) {
-            try {
-                Intent picker = new Intent("android.provider.action.PICK_IMAGES");
-                picker.setType(mime);
-                startActivityForResult(picker, REQUEST_FILE);
-                return;
-            } catch (Exception ignored) {}
-        }
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mime);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            Intent gallery = new Intent(Intent.ACTION_PICK);
-            Uri collection = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-            gallery.setDataAndType(collection, mime);
-            startActivityForResult(gallery, REQUEST_FILE);
+            startActivityForResult(Intent.createChooser(intent, video ? "Choisir une vidéo" : "Choisir une photo"), REQUEST_FILE);
             return;
         } catch (Exception ignored) {}
-        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+        Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         fallback.addCategory(Intent.CATEGORY_OPENABLE);
         fallback.setType(mime);
-        startActivityForResult(Intent.createChooser(fallback, video ? "Choisir une vidéo" : "Choisir une photo"), REQUEST_FILE);
+        fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(fallback, REQUEST_FILE);
     }
 
     private void openDocumentPicker() {
