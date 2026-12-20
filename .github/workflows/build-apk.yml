@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,10 +21,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Preparer la cle de signature stable
+        run: |
+          if [ ! -f keystore/lineup-release.jks ]; then
+            mkdir -p keystore
+            keytool -genkeypair -v -keystore keystore/lineup-release.jks -alias lineup -keyalg RSA -keysize 2048 -validity 10000 -storepass lineup2026Key -keypass lineup2026Key -dname "CN=LineUp, OU=LineUp, O=LineUp, L=Conakry, S=Conakry, C=GN"
+            git config user.name "LineUp Bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add keystore/lineup-release.jks
+            git commit -m "Ajouter la cle de signature stable [skip ci]"
+            git push
+          fi
       - name: Construire l APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon --stacktrace
       - name: Publier l APK
         uses: actions/upload-artifact@v4
         with:
           name: lineup-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
