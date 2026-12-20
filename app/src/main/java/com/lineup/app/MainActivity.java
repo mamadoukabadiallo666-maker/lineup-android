@@ -14,11 +14,14 @@ import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final String START_URL = "https://lineup-66lo.onrender.com/";
@@ -27,6 +30,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_NOTIF = 7003;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private boolean reloadScheduled = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +69,20 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 return false;
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                if (request != null && request.isForMainFrame() && errorResponse != null && errorResponse.getStatusCode() >= 500) {
+                    retrySoon(view);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (Build.VERSION.SDK_INT >= 23 && request != null && request.isForMainFrame()) {
+                    retrySoon(view);
+                }
             }
         });
 
@@ -112,6 +130,18 @@ public class MainActivity extends Activity {
             }
         }
         startNotifyService();
+    }
+
+    private void retrySoon(final WebView view) {
+        if (reloadScheduled) return;
+        reloadScheduled = true;
+        Toast.makeText(this, "LineUp se r\u00e9veille, nouvelle tentative dans quelques secondes...", Toast.LENGTH_LONG).show();
+        view.postDelayed(new Runnable() {
+            @Override public void run() {
+                reloadScheduled = false;
+                view.reload();
+            }
+        }, 8000);
     }
 
     private void startNotifyService() {
