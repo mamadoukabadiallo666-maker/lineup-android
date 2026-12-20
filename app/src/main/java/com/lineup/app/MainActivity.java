@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://lineup-66lo.onrender.com/";
     private static final int REQUEST_FILE = 7001;
     private static final int REQUEST_PERMS = 7002;
+    private static final int REQUEST_NOTIF = 7003;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
 
@@ -104,6 +105,24 @@ public class MainActivity extends Activity {
                     || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQUEST_PERMS);
             }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIF);
+            }
+        }
+        startNotifyService();
+    }
+
+    private void startNotifyService() {
+        try {
+            Intent service = new Intent(this, NotifyService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(service);
+            } else {
+                startService(service);
+            }
+        } catch (Exception ignored) {
         }
     }
 
