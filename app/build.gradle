@@ -6,17 +6,30 @@ android {
     namespace 'com.lineup.app'
     compileSdk 34
 
+    signingConfigs {
+        release {
+            storeFile rootProject.file("keystore/lineup-release.jks")
+            storePassword "lineup2026Key"
+            keyAlias "lineup"
+            keyPassword "lineup2026Key"
+        }
+    }
+
     defaultConfig {
         applicationId "com.lineup.app"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
         }
     }
 
@@ -27,4 +40,5 @@ android {
 }
 
 dependencies {
+    implementation "androidx.core:core:1.13.1"
 }
