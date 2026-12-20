@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
+  "versionCode": 6,
+  "versionName": "1.5",
   "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-  "notes": "Photo ouvre seulement la galerie, Document seulement les documents, Appareil photo ouvre directement l’appareil photo, Audio seulement les audios, Vidéo seulement les vidéos."
+  "notes": "Nouveau son de notification exclusif LineUp (carillon de quatre notes), alertes de messages avec son personnalisé ; sélecteurs de fichiers distincts conservés."
 }
