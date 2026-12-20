@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.SystemClock;
@@ -30,12 +32,22 @@ public class NotifyService extends Service {
     private static final String BASE = "https://lineup-66lo.onrender.com";
     private static final String POLL_URL = BASE + "/notifications/sondage/";
     private static final String CHANNEL_SERVICE = "lineup_service";
-    private static final String CHANNEL_ALERTS = "lineup_alerts";
+    private static final String CHANNEL_ALERTS = "lineup_alerts_v2";
+    private static final String OLD_ALERTS_CHANNEL = "lineup_alerts";
     private static final int ONGOING_ID = 1;
     private static final int ALERT_ID = 1001;
 
+    private static volatile boolean appVisible = false;
     private volatile boolean running = false;
     private Thread worker;
+
+    public static void setAppVisible(boolean visible) {
+        appVisible = visible;
+    }
+
+    private Uri alertSoundUri() {
+        return Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.lineup_notification);
+    }
 
     @Override
     public void onCreate() {
@@ -78,7 +90,15 @@ public class NotifyService extends Service {
             NotificationChannel alerts = new NotificationChannel(
                     CHANNEL_ALERTS, "Alertes LineUp", NotificationManager.IMPORTANCE_HIGH);
             alerts.setDescription("Messages, demandes d'ami, reactions et commentaires");
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            alerts.setSound(alertSoundUri(), attrs);
+            alerts.enableVibration(true);
+            alerts.setVibrationPattern(new long[]{0, 220, 120, 180});
             nm.createNotificationChannel(alerts);
+            nm.deleteNotificationChannel(OLD_ALERTS_CHANNEL);
         }
     }
 
@@ -148,7 +168,7 @@ public class NotifyService extends Service {
                 prefs.edit().putInt("last_unread", unread).apply();
                 return;
             }
-            if (unread > last) {
+            if (unread > last && !appVisible) {
                 showAlert(unread, latest);
             }
             if (unread != last) {
@@ -177,6 +197,9 @@ public class NotifyService extends Service {
             builder = new Notification.Builder(this, CHANNEL_ALERTS);
         } else {
             builder = new Notification.Builder(this);
+            builder.setSound(alertSoundUri());
+            builder.setVibrate(new long[]{0, 220, 120, 180});
+            builder.setPriority(Notification.PRIORITY_HIGH);
         }
         Notification notification = builder
                 .setContentTitle("LineUp")
@@ -185,7 +208,6 @@ public class NotifyService extends Service {
                 .setSmallIcon(android.R.drawable.ic_dialog_email)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
-                .setDefaults(Notification.DEFAULT_ALL)
                 .build();
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {

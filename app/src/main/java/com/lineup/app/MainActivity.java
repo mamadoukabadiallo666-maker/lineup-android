@@ -203,7 +203,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        NotifyService.setAppVisible(true);
         if (updateManager != null) updateManager.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        NotifyService.setAppVisible(false);
+        super.onPause();
     }
 
     private void retrySoon(final WebView view) {
