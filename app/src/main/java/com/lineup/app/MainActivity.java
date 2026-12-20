@@ -3,6 +3,7 @@ package com.lineup.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -10,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
@@ -28,13 +30,35 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+
 public class MainActivity extends Activity {
     private static final String START_URL = "https://lineup-66lo.onrender.com/";
     private static final int REQUEST_FILE = 7001;
     private static final int REQUEST_PERMS = 7002;
     private static final int REQUEST_NOTIF = 7003;
+    private static final int REQUEST_CAMERA_PERM = 7004;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private Uri pendingCameraUri;
+    private File pendingCameraFile;
+    private static final String[] DOCUMENT_MIME_TYPES = new String[]{
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text",
+        "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+        "text/plain", "text/csv", "text/rtf", "application/rtf",
+        "application/zip", "application/x-zip-compressed",
+        "application/x-rar-compressed", "application/vnd.rar", "application/x-7z-compressed"
+    };
     private boolean reloadScheduled = false;
     private UpdateManager updateManager;
 
@@ -116,17 +140,41 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*", "audio/*"});
+                String accept = "";
+                if (params != null && params.getAcceptTypes() != null) {
+                    StringBuilder builder = new StringBuilder();
+                    for (String part : params.getAcceptTypes()) {
+                        if (part != null && !part.trim().isEmpty()) {
+                            if (builder.length() > 0) builder.append(',');
+                            builder.append(part.trim().toLowerCase());
+                        }
+                    }
+                    accept = builder.toString();
+                }
+                boolean capture = params != null && params.isCaptureEnabled();
+                boolean wantsImage = accept.contains("image/") || accept.contains(".jpg") || accept.contains(".jpeg") || accept.contains(".png") || accept.contains(".webp") || accept.contains(".heic") || accept.contains(".heif");
+                boolean wantsVideo = accept.contains("video/");
+                boolean wantsAudio = accept.contains("audio/");
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Choisir un fichier"), REQUEST_FILE);
+                    if (capture && wantsImage) {
+                        openCamera();
+                    } else if (wantsImage) {
+                        openGallery(false);
+                    } else if (wantsVideo) {
+                        openGallery(true);
+                    } else if (wantsAudio) {
+                        openAudioPicker();
+                    } else if (!accept.isEmpty()) {
+                        openDocumentPicker();
+                    } else {
+                        openGenericPicker();
+                    }
+                    return true;
                 } catch (Exception e) {
                     filePathCallback = null;
+                    Toast.makeText(MainActivity.this, "Sélecteur indisponible", Toast.LENGTH_SHORT).show();
                     return false;
                 }
-                return true;
             }
         });
 
@@ -148,7 +196,7 @@ public class MainActivity extends Activity {
             }
         }
         updateManager = new UpdateManager(this);
-        updateManager.check(false);
+        updateManager.check(true);
         startNotifyService();
     }
 
@@ -191,17 +239,130 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQUEST_FILE) {
-            if (filePathCallback != null) {
-                Uri[] results = null;
-                if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-                    results = new Uri[]{ data.getData() };
+            Uri chosen = null;
+            if (resultCode == Activity.RESULT_OK) {
+                if (pendingCameraUri != null && pendingCameraFile != null && pendingCameraFile.exists() && pendingCameraFile.length() > 0) {
+                    chosen = pendingCameraUri;
+                } else if (data != null && data.getData() != null) {
+                    chosen = data.getData();
+                } else if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    chosen = data.getClipData().getItemAt(0).getUri();
                 }
-                filePathCallback.onReceiveValue(results);
+            } else if (pendingCameraFile != null && pendingCameraFile.exists()) {
+                pendingCameraFile.delete();
+            }
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(chosen == null ? null : new Uri[]{ chosen });
                 filePathCallback = null;
             }
+            pendingCameraUri = null;
+            pendingCameraFile = null;
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CAMERA_PERM) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openCamera();
+            } else {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                Toast.makeText(this, "Autorisez l'appareil photo pour prendre une photo", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void openGallery(boolean video) {
+        String mime = video ? "video/*" : "image/*";
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                Intent picker = new Intent("android.provider.action.PICK_IMAGES");
+                picker.setType(mime);
+                startActivityForResult(picker, REQUEST_FILE);
+                return;
+            } catch (Exception ignored) {}
+        }
+        try {
+            Intent gallery = new Intent(Intent.ACTION_PICK);
+            Uri collection = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            gallery.setDataAndType(collection, mime);
+            startActivityForResult(gallery, REQUEST_FILE);
+            return;
+        } catch (Exception ignored) {}
+        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+        fallback.setType(mime);
+        startActivityForResult(Intent.createChooser(fallback, video ? "Choisir une vidéo" : "Choisir une photo"), REQUEST_FILE);
+    }
+
+    private void openDocumentPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, DOCUMENT_MIME_TYPES);
+        try {
+            startActivityForResult(intent, REQUEST_FILE);
+        } catch (Exception e) {
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("*/*");
+            fallback.putExtra(Intent.EXTRA_MIME_TYPES, DOCUMENT_MIME_TYPES);
+            startActivityForResult(Intent.createChooser(fallback, "Choisir un document"), REQUEST_FILE);
+        }
+    }
+
+    private void openAudioPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/*");
+        try {
+            startActivityForResult(intent, REQUEST_FILE);
+        } catch (Exception e) {
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("audio/*");
+            startActivityForResult(Intent.createChooser(fallback, "Choisir un audio"), REQUEST_FILE);
+        }
+    }
+
+    private void openGenericPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_FILE);
+    }
+
+    private void openCamera() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{ Manifest.permission.CAMERA }, REQUEST_CAMERA_PERM);
+            return;
+        }
+        try {
+            File dir = new File(getCacheDir(), "captures");
+            if (!dir.exists()) dir.mkdirs();
+            if (pendingCameraFile != null && pendingCameraFile.exists()) pendingCameraFile.delete();
+            pendingCameraFile = File.createTempFile("lineup_", ".jpg", dir);
+            pendingCameraUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", pendingCameraFile);
+            Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            intent.putExtra(MediaStore.EXTRA_OUTPUT, pendingCameraUri);
+            intent.setClipData(ClipData.newRawUri("photo", pendingCameraUri));
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_FILE);
+        } catch (Exception e) {
+            pendingCameraUri = null;
+            pendingCameraFile = null;
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(null);
+                filePathCallback = null;
+            }
+            Toast.makeText(this, "Appareil photo indisponible", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

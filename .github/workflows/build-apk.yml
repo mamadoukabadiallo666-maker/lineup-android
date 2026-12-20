@@ -44,14 +44,14 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk release/LineUp.apk
           cat > release/version.json <<'EOF'
           {
-            "versionCode": 4,
-            "versionName": "1.3",
+            "versionCode": 5,
+            "versionName": "1.4",
             "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-            "notes": "Écran d'appel façon WhatsApp (haut-parleur, vidéo, micro, retourner, ajouter) et pages toujours rechargées sans cache."
+            "notes": "Photo ouvre seulement la galerie, Document seulement les documents, Appareil photo ouvre directement l’appareil photo, Audio seulement les audios, Vidéo seulement les vidéos."
           }
           EOF
           git config user.name "LineUp Bot"
           git config user.email "actions@users.noreply.github.com"
           git add release/LineUp.apk release/version.json
-          git diff --cached --quiet || git commit -m "Publier LineUp 1.3 [skip ci]"
+          git diff --cached --quiet || git commit -m "Publier LineUp 1.4 [skip ci]"
           git push
