@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
+  "versionCode": 9,
+  "versionName": "1.8",
   "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-  "notes": "Position exacte : LineUp demande maintenant l autorisation de localisation et partage la position GPS du telephone (points verts sur le globe). Version 1.7."
+  "notes": "Notifications push en temps r\u00e9el : LineUp vous pr\u00e9vient m\u00eame quand l application est ferm\u00e9e. Version 1.8."
 }
