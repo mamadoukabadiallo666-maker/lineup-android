@@ -33,6 +33,8 @@ import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
 import java.io.File;
 
 public class MainActivity extends Activity {
@@ -125,6 +127,7 @@ public class MainActivity extends Activity {
         });
 
         webView.addJavascriptInterface(new DownloadBridge(), "LineupAndroid");
+        webView.addJavascriptInterface(new PushBridge(), "LineupPush");
         webView.setDownloadListener(new DownloadListener() {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
@@ -219,7 +222,7 @@ public class MainActivity extends Activity {
         }
         updateManager = new UpdateManager(this);
         updateManager.check(true);
-        startNotifyService();
+        // Les alertes sont d\u00e9sormais pouss\u00e9es par Firebase (LineUpMessagingService).
     }
 
     @Override
@@ -456,4 +459,23 @@ public class MainActivity extends Activity {
             });
         }
     }
+
+    private class PushBridge {
+        @JavascriptInterface
+        public void getToken() {
+            try {
+                FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null) return;
+                    final String token = task.getResult();
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (webView == null) return;
+                            webView.evaluateJavascript("window.lineupPushToken && window.lineupPushToken('" + token + "')", null);
+                        }
+                    });
+                });
+            } catch (Exception ignored) {}
+        }
+    }
+
 }
