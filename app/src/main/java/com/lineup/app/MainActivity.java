@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -40,6 +41,9 @@ public class MainActivity extends Activity {
     private static final int REQUEST_PERMS = 7002;
     private static final int REQUEST_NOTIF = 7003;
     private static final int REQUEST_CAMERA_PERM = 7004;
+    private static final int REQUEST_GEO_PERM = 7005;
+    private String pendingGeoOrigin;
+    private GeolocationPermissions.Callback pendingGeoCallback;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri pendingCameraUri;
@@ -78,6 +82,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
+        s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
@@ -129,6 +134,23 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(final String origin, final GeolocationPermissions.Callback callback) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                                && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                            pendingGeoOrigin = origin;
+                            pendingGeoCallback = callback;
+                            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_GEO_PERM);
+                        } else {
+                            callback.invoke(origin, true, false);
+                        }
+                    }
+                });
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() {
@@ -281,6 +303,20 @@ public class MainActivity extends Activity {
                     filePathCallback = null;
                 }
                 Toast.makeText(this, "Autorisez l'appareil photo pour prendre une photo", Toast.LENGTH_LONG).show();
+            }
+        }
+        if (requestCode == REQUEST_GEO_PERM) {
+            String origin = pendingGeoOrigin;
+            GeolocationPermissions.Callback cb = pendingGeoCallback;
+            pendingGeoOrigin = null;
+            pendingGeoCallback = null;
+            if (cb != null && origin != null) {
+                boolean ok = grantResults.length > 0;
+                for (int g : grantResults) { if (g != PackageManager.PERMISSION_GRANTED) { ok = false; break; } }
+                cb.invoke(origin, ok, false);
+                if (!ok) {
+                    Toast.makeText(this, "Autorisez la localisation pour partager votre position exacte", Toast.LENGTH_LONG).show();
+                }
             }
         }
     }
