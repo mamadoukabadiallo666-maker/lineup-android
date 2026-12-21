@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-  "notes": "Photo : sélecteur galerie standard plus fiable pour les publications. Note vocale : le micro enregistre directement le son au lieu d’ouvrir les fichiers audio. Son de notification exclusif LineUp conservé."
+  "notes": "Position exacte : LineUp demande maintenant l autorisation de localisation et partage la position GPS du telephone (points verts sur le globe). Version 1.7."
 }
