@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733311111452",
+    "project_id": "lineup-88beb",
+    "storage_bucket": "lineup-88beb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733311111452:android:396c1680300f27c410ead9",
+        "android_client_info": {
+          "package_name": "com.lineup.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCzpPcDtheQ15dc4_E8SLn9FBoJcvEFx88"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
