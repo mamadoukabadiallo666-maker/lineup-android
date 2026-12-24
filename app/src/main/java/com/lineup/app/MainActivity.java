@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private Uri pendingCameraUri;
     private File pendingCameraFile;
+    private boolean pendingMultiple;
     private static final String[] DOCUMENT_MIME_TYPES = new String[]{
         "application/pdf",
         "application/msword",
@@ -177,6 +178,7 @@ public class MainActivity extends Activity {
                     accept = builder.toString();
                 }
                 boolean capture = params != null && params.isCaptureEnabled();
+                pendingMultiple = params != null && params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
                 boolean wantsImage = accept.contains("image/") || accept.contains(".jpg") || accept.contains(".jpeg") || accept.contains(".png") || accept.contains(".webp") || accept.contains(".heic") || accept.contains(".heif");
                 boolean wantsVideo = accept.contains("video/");
                 boolean wantsAudio = accept.contains("audio/");
@@ -184,9 +186,9 @@ public class MainActivity extends Activity {
                     if (capture && wantsImage) {
                         openCamera();
                     } else if (wantsImage) {
-                        openGallery(false);
+                        openGallery(false, pendingMultiple);
                     } else if (wantsVideo) {
-                        openGallery(true);
+                        openGallery(true, pendingMultiple);
                     } else if (wantsAudio) {
                         openAudioPicker();
                     } else if (!accept.isEmpty()) {
@@ -271,20 +273,24 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQUEST_FILE) {
-            Uri chosen = null;
+            java.util.ArrayList<Uri> choisis = new java.util.ArrayList<>();
             if (resultCode == Activity.RESULT_OK) {
                 if (pendingCameraUri != null && pendingCameraFile != null && pendingCameraFile.exists() && pendingCameraFile.length() > 0) {
-                    chosen = pendingCameraUri;
-                } else if (data != null && data.getData() != null) {
-                    chosen = data.getData();
+                    choisis.add(pendingCameraUri);
                 } else if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
-                    chosen = data.getClipData().getItemAt(0).getUri();
+                    ClipData clip = data.getClipData();
+                    for (int index = 0; index < clip.getItemCount(); index++) {
+                        Uri morceau = clip.getItemAt(index).getUri();
+                        if (morceau != null) choisis.add(morceau);
+                    }
+                } else if (data != null && data.getData() != null) {
+                    choisis.add(data.getData());
                 }
             } else if (pendingCameraFile != null && pendingCameraFile.exists()) {
                 pendingCameraFile.delete();
             }
             if (filePathCallback != null) {
-                filePathCallback.onReceiveValue(chosen == null ? null : new Uri[]{ chosen });
+                filePathCallback.onReceiveValue(choisis.isEmpty() ? null : choisis.toArray(new Uri[0]));
                 filePathCallback = null;
             }
             pendingCameraUri = null;
@@ -324,19 +330,33 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openGallery(boolean video) {
+    private void openGallery(boolean video, boolean multiple) {
         String mime = video ? "video/*" : "image/*";
+        // Android 13 et plus : sélecteur de photos du système, avec plusieurs choix
+        if (!video && Build.VERSION.SDK_INT >= 33) {
+            try {
+                Intent pick = new Intent("android.provider.action.PICK_IMAGES");
+                pick.setType(mime);
+                if (multiple) {
+                    pick.putExtra("android.provider.extra.PICK_IMAGES_MAX", 7);
+                }
+                startActivityForResult(pick, REQUEST_FILE);
+                return;
+            } catch (Exception ignored) { }
+        }
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(mime);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            startActivityForResult(Intent.createChooser(intent, video ? "Choisir une vidéo" : "Choisir une photo"), REQUEST_FILE);
+            startActivityForResult(Intent.createChooser(intent, video ? "Choisir une vidéo" : "Choisir des photos"), REQUEST_FILE);
             return;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { }
         Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         fallback.addCategory(Intent.CATEGORY_OPENABLE);
         fallback.setType(mime);
+        fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
         fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(fallback, REQUEST_FILE);
     }

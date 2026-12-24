@@ -44,14 +44,14 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk release/LineUp.apk
           cat > release/version.json <<'EOF'
           {
-            "versionCode": 9,
-            "versionName": "1.8",
+            "versionCode": 10,
+            "versionName": "1.9",
             "apkUrl": "https://raw.githubusercontent.com/mamadoukabadiallo666-maker/lineup-android/main/release/LineUp.apk",
-            "notes": "Notifications push en temps r\u00e9el : LineUp vous pr\u00e9vient m\u00eame quand l application est ferm\u00e9e. Version 1.8."
+            "notes": "Choisir plusieurs photos d un coup dans le fil, comme Facebook : touchez l icone photo, selectionnez plusieurs photos, elles s ajoutent a la publication. Version 1.9."
           }
           EOF
           git config user.name "LineUp Bot"
           git config user.email "actions@users.noreply.github.com"
           git add release/LineUp.apk release/version.json
-          git diff --cached --quiet || git commit -m "Publier LineUp 1.8 [skip ci]"
+          git diff --cached --quiet || git commit -m "Publier LineUp 1.9 [skip ci]"
           git push
